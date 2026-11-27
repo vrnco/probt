@@ -4350,13 +4350,25 @@ function processarLinhasExtrato(linhasRaw){
 
     let alunoMatch = null, scoreMax = 0;
     const nNorm = normalize(nomeRaw);
-    alunos.forEach(a=>{
-      const chaves = [a.nome, ...(a.apelidos||[])];
-      chaves.forEach(chave=>{
-        const score = similarity(nNorm, normalize(chave));
-        if(score > scoreMax && score > 0.55){ scoreMax=score; alunoMatch=a; }
+
+    // 1. Vínculo fixo por ID (mapa nomeRaw → alunoId salvo em confirmações anteriores)
+    // Este método tem prioridade absoluta — ignora similaridade de nome completamente.
+    const vinculoFixo = getVinculosExtrato()[nNorm];
+    if(vinculoFixo){
+      alunoMatch = alunos.find(a=>a.id===vinculoFixo)||null;
+      if(alunoMatch) scoreMax = 1;
+    }
+
+    // 2. Fallback: match por apelido / similaridade (só se não tinha vínculo fixo)
+    if(!alunoMatch){
+      alunos.forEach(a=>{
+        const chaves = [a.nome, ...(a.apelidos||[])];
+        chaves.forEach(chave=>{
+          const score = similarity(nNorm, normalize(chave));
+          if(score > scoreMax && score > 0.55){ scoreMax=score; alunoMatch=a; }
+        });
       });
-    });
+    }
 
     const cobranca = alunoMatch
       ? cobrancas.find(c=>c.alunoId===alunoMatch.id&&c.mes===mesAtual&&!c.pago&&!c.cancelado)||null
@@ -4367,14 +4379,23 @@ function processarLinhasExtrato(linhasRaw){
     let autoConfirmado = false;
     if(alunoMatch && nNorm){
       const apelidosAluno = (alunoMatch.apelidos||[]).map(ap=>normalize(ap));
-      // Exige que o apelido tenha pelo menos 8 chars E que o match seja quase exato (>80% das palavras)
+      // Exige que o apelido bata bem na linha do extrato.
+      // Para apelidos de 1 palavra (primeiro nome, ex: "emanuelly", "gustavo"):
+      //   exige pelo menos 5 chars e que a palavra apareça exatamente no nNorm.
+      // Para apelidos multi-palavra (nomeRaw completo):
+      //   exige pelo menos 8 chars e 80% das palavras batendo.
       autoConfirmado = apelidosAluno.some(ap => {
-        if(ap.length < 8) return false;
+        if(!ap || ap.length < 5) return false;
         const wordsAp = ap.split(' ').filter(w=>w.length>3);
         const wordsNorm = nNorm.split(' ').filter(w=>w.length>3);
         if(!wordsAp.length || !wordsNorm.length) return false;
-        const matches = wordsAp.filter(w=>wordsNorm.some(wn=>wn===w||wn.includes(w)&&w.length>5));
-        return matches.length / wordsAp.length >= 0.8; // 80% das palavras do apelido devem bater
+        if(wordsAp.length === 1){
+          // Primeiro nome: deve aparecer exatamente no texto do extrato
+          return wordsNorm.some(wn => wn === wordsAp[0]);
+        }
+        // Apelido multi-palavra: 80% das palavras devem bater
+        const matches = wordsAp.filter(w=>wordsNorm.some(wn=>wn===w||(wn.includes(w)&&w.length>5)));
+        return matches.length / wordsAp.length >= 0.8;
       });
     }
 
@@ -4481,6 +4502,24 @@ function renderExtratoLinhas(){
       </div>
     </div>`;
   }).join('');
+}
+
+// ---- VÍNCULOS FIXOS EXTRATO → ALUNO (por nomeRaw) ----
+// Mapeia nomeRaw normalizado → alunoId. Invisível para o usuário.
+// Usado para identificar lançamentos de split sem depender de apelidos ou similaridade.
+function getVinculosExtrato(){
+  try{ return JSON.parse(localStorage.getItem('extrato_vinculos')||'{}'); }catch(e){ return {}; }
+}
+function salvarVinculosExtrato(mapa){
+  try{ localStorage.setItem('extrato_vinculos', JSON.stringify(mapa)); }catch(e){}
+}
+function registrarVinculoExtrato(nomeRaw, alunoId){
+  if(!nomeRaw || !alunoId) return;
+  const chave = normalize(nomeRaw);
+  if(!chave) return;
+  const mapa = getVinculosExtrato();
+  mapa[chave] = alunoId;
+  salvarVinculosExtrato(mapa);
 }
 
 // ---- IGNORADOS DO EXTRATO ----
@@ -4796,18 +4835,39 @@ async function confirmarSplit(){
     }
     if(s.aluno) nomesConfirmados.push(s.aluno.nome.split(' ')[0]);
 
-    // Salva apelido individual de cada aluno no split, usando o sobrenome/parte do nome
-    // que aparece exclusivamente para esse aluno na linha do extrato.
-    // Estratégia: salvar o primeiro sobrenome do aluno normalizado como apelido,
-    // para que o auto-match funcione individualmente no próximo mês.
+    // Vínculo fixo nomeRaw → alunoId (ID interno, invisível ao usuário)
+    // Prioridade máxima na identificação futura — independe de nome ou apelido
+    if(s.aluno && l.nomeRaw) registrarVinculoExtrato(l.nomeRaw, s.alunoId);
+
+    // Salva apelido para auto-match nos próximos meses.
+    // Usa o PRIMEIRO NOME (não o sobrenome) para evitar colisões quando
+    // dois alunos no mesmo split compartilham o mesmo sobrenome
+    // (ex: Emanuelly Barreto Bertolotto + Gustavo Bertolotto).
+    // Também salva o nomeRaw completo da linha do extrato como apelido,
+    // pois é o identificador mais específico possível.
     if(s.aluno){
       const a = alunos.find(x=>x.id===s.alunoId);
       if(a){
         const partes = a.nome.trim().split(' ').filter(Boolean);
-        // Usa sobrenome (última palavra) se tiver mais de 1 palavra
-        const candidatos = partes.length > 1
-          ? [partes[partes.length-1], partes[0]+''+partes[partes.length-1]]
-          : [partes[0]];
+        // Usa PRIMEIRO NOME como apelido primário
+        const candidatos = [partes[0]];
+        // Também adiciona o nomeRaw completo da linha do extrato (ex: "emanuelly barreto bertolotto")
+        const nomeRawNorm = normalize(l.nomeRaw||'');
+        if(nomeRawNorm && nomeRawNorm.length >= 8) candidatos.push(nomeRawNorm);
+        // Remove sobrenomes que são compartilhados com outro aluno do split
+        // (apelidos ruins salvos anteriormente que causam falsos positivos)
+        const outrosNomesNorm = splitSelecionados
+          .filter(o=>o.alunoId!==s.alunoId&&o.aluno)
+          .map(o=>o.aluno.nome.trim().split(' ').filter(Boolean))
+          .flat()
+          .map(p=>normalize(p));
+        if(a.apelidos){
+          a.apelidos = a.apelidos.filter(ap=>{
+            const n=normalize(ap);
+            // Remove apelido se ele aparece no nome de outro aluno do split
+            return !outrosNomesNorm.includes(n);
+          });
+        }
         for(const cand of candidatos){
           const norm = normalize(cand);
           if(norm && norm.length >= 4 && !(a.apelidos||[]).map(ap=>normalize(ap)).includes(norm)){
@@ -4838,7 +4898,10 @@ function confirmarMatch(alunoId){
   const mesAtual=document.getElementById('filtro-mes').value;
   l.cobranca=cobrancas.find(c=>c.alunoId===a.id&&c.mes===mesAtual&&!c.pago&&!c.cancelado)||null;
 
-  // Salva apelido para auto-confirmar na próxima vez
+  // Vínculo fixo nomeRaw → alunoId (ID interno, invisível ao usuário)
+  if(l.nomeRaw) registrarVinculoExtrato(l.nomeRaw, alunoId);
+
+  // Salva apelido para auto-confirmar na próxima vez (fallback)
   const nNorm=normalize(l.nomeRaw||'')
   if(nNorm&&nNorm.length>4&&!(a.apelidos||[]).map(ap=>normalize(ap)).includes(nNorm)){
     if(!a.apelidos)a.apelidos=[];
