@@ -719,9 +719,23 @@ if(window.navigator.standalone || window.matchMedia('(display-mode: standalone)'
               </select>
             </div>
           <button class="btn btn-success btn-sm" onclick="aplicarBaixas()" title="Aplica baixa em todos os lançamentos já identificados">✅ Aplicar baixas pendentes</button>
+          <button class="btn btn-sm" onclick="togglePainelIgnorados()" title="Ver e gerenciar lançamentos ignorados" style="background:var(--bg);border-color:var(--border);color:var(--muted)">🚫 Ignorados</button>
         </div>
       </div>
       <div class="card" style="padding:10px 14px"><div id="extrato-linhas"></div></div>
+      <!-- Painel de ignorados -->
+      <div id="painel-ignorados" style="display:none;margin-top:8px">
+        <div class="card" style="padding:12px 14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div style="font-size:13px;font-weight:700">🚫 Lançamentos ignorados</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-xs" style="background:var(--red-bg,#3a1a1a);color:var(--red);border-color:var(--red)" onclick="limparTodosIgnorados()">🗑 Limpar todos</button>
+              <button class="btn btn-xs" onclick="togglePainelIgnorados()">Fechar</button>
+            </div>
+          </div>
+          <div id="lista-ignorados-painel" style="font-size:12px;color:var(--muted)">Nenhum lançamento ignorado.</div>
+        </div>
+      </div>
     </div>
   </div><!-- /ft-extrato -->
 
@@ -4409,6 +4423,12 @@ function renderExtratoLinhas(){
 
   // Sempre remove linhas de saldo independente do filtro
   lista = lista.filter(l => !/saldo do dia|saldo anterior|saldo final/i.test(l.texto||l.nome||''));
+  // Remove itens ignorados pelo usuário
+  const ignorados = getIgnoradosExtrato();
+  lista = lista.filter(l => {
+    const chave = (l.nomeRaw||l.texto||'').trim().toLowerCase();
+    return !ignorados.includes(chave);
+  });
   if(filtro==='creditos')      lista = lista.filter(l=> l.valor === null || l.valor === undefined || l.valor > 0);
   if(filtro==='identificados') lista = lista.filter(l=> l.confirmado && l.manualConfirmado);
   // Pendentes = ainda não confirmados pelo usuário (inclui sugestões automáticas)
@@ -4457,9 +4477,62 @@ function renderExtratoLinhas(){
         ${status}
         ${cob&&cob.pago&&!l.manualConfirmado?`<span class="badge b-green" style="font-size:10px">Pago</span>`:''}
         <button class="btn btn-xs" onclick="abrirMatch(${l.id})">Identificar</button>
+        ${!l.confirmado&&!l.manualConfirmado?`<button class="btn btn-xs" style="background:var(--bg);border-color:var(--border);color:var(--muted);font-size:10px" title="Ocultar este lançamento em todos os extratos futuros" onclick="ignorarLancamento(${l.id})">🚫 Ignorar</button>`:''}
       </div>
     </div>`;
   }).join('');
+}
+
+// ---- IGNORADOS DO EXTRATO ----
+function getIgnoradosExtrato(){
+  try{ return JSON.parse(localStorage.getItem('extrato_ignorados')||'[]'); }catch(e){ return []; }
+}
+function salvarIgnoradosExtrato(lista){
+  try{ localStorage.setItem('extrato_ignorados', JSON.stringify(lista)); }catch(e){}
+}
+function ignorarLancamento(id){
+  const l = extratoLinhas[id];
+  if(!l) return;
+  const chave = (l.nomeRaw||l.texto||'').trim().toLowerCase();
+  if(!chave) return;
+  const lista = getIgnoradosExtrato();
+  if(!lista.includes(chave)) lista.push(chave);
+  salvarIgnoradosExtrato(lista);
+  renderExtratoLinhas();
+  showToast('🚫 Lançamento ignorado. Não aparecerá nos próximos extratos.');
+}
+function togglePainelIgnorados(){
+  const p = document.getElementById('painel-ignorados');
+  if(!p) return;
+  const visivel = p.style.display !== 'none';
+  p.style.display = visivel ? 'none' : 'block';
+  if(!visivel) renderPainelIgnorados();
+}
+function renderPainelIgnorados(){
+  const lista = getIgnoradosExtrato();
+  const el = document.getElementById('lista-ignorados-painel');
+  if(!el) return;
+  if(!lista.length){ el.innerHTML='<div style="color:var(--muted);font-size:12px">Nenhum lançamento ignorado.</div>'; return; }
+  el.innerHTML = lista.map((chave,i)=>`
+    <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)">
+      <span style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${chave}">${chave}</span>
+      <button class="btn btn-xs" style="color:var(--accent);border-color:var(--accent)" onclick="restaurarIgnorado(${i})">↩ Restaurar</button>
+    </div>`).join('');
+}
+function restaurarIgnorado(idx){
+  const lista = getIgnoradosExtrato();
+  lista.splice(idx,1);
+  salvarIgnoradosExtrato(lista);
+  renderPainelIgnorados();
+  renderExtratoLinhas();
+  showToast('↩ Lançamento restaurado.');
+}
+function limparTodosIgnorados(){
+  if(!confirm('Remover todos os lançamentos ignorados? Eles voltarão a aparecer no extrato.')) return;
+  salvarIgnoradosExtrato([]);
+  renderPainelIgnorados();
+  renderExtratoLinhas();
+  showToast('Lista de ignorados limpa.');
 }
 
 let matchModoAtual = 'unico';
