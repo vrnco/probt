@@ -55,7 +55,7 @@
 
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Plus Jakarta Sans',-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-font-smoothing:antialiased}
-/* ── NAV DESKTOP (topo) ──────────────────────────────────── */
+/* NAV */
 .nav{display:flex;background:var(--card);border-bottom:1px solid var(--border);position:fixed;top:0;left:0;right:0;z-index:50;
   padding-top:env(safe-area-inset-top);
   padding-left:env(safe-area-inset-left);
@@ -65,58 +65,12 @@ body{font-family:'Plus Jakarta Sans',-apple-system,system-ui,sans-serif;backgrou
 .nav-btn{padding:14px 16px;font-size:13px;font-weight:600;background:none;border:none;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;transition:.15s;letter-spacing:.01em}
 .nav-btn.active{color:var(--green);border-bottom-color:var(--green);font-weight:700}
 .nav-btn:hover:not(.active){background:var(--bg);color:var(--text)}
-/* ── NAV MOBILE (tab bar inferior) ──────────────────────── */
-.tab-bar{display:none}
-@media(max-width:700px){
-  /* Esconde nav topo, mostra tab bar inferior */
-  .nav{display:none !important}
-  .tab-bar{
-    display:flex;
-    position:fixed;bottom:0;left:0;right:0;z-index:50;
-    background:var(--card);
-    border-top:1px solid var(--border);
-    padding-bottom:env(safe-area-inset-bottom);
-    padding-left:env(safe-area-inset-left);
-    padding-right:env(safe-area-inset-right);
-    box-shadow:0 -2px 16px rgba(0,0,0,.1);
-  }
-  .tab-btn{
-    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:3px;padding:8px 2px 6px;
-    background:none;border:none;cursor:pointer;
-    color:var(--muted);font-size:9px;font-weight:600;letter-spacing:.03em;
-    text-transform:uppercase;transition:.15s;font-family:inherit;
-    -webkit-tap-highlight-color:transparent;
-  }
-  .tab-btn .tab-ico{font-size:22px;line-height:1;transition:.15s}
-  .tab-btn.active{color:var(--green)}
-  .tab-btn.active .tab-ico{transform:translateY(-2px)}
-  /* "Mais" button — abre menu extra */
-  .tab-more-menu{
-    display:none;position:fixed;bottom:calc(60px + env(safe-area-inset-bottom));
-    left:0;right:0;background:var(--card);border-top:1px solid var(--border);
-    border-radius:20px 20px 0 0;z-index:49;
-    box-shadow:0 -4px 24px rgba(0,0,0,.18);
-    padding:16px 12px 8px;
-    max-height:50vh;overflow-y:auto;
-  }
-  .tab-more-menu.open{display:block}
-  .tab-more-item{display:flex;align-items:center;gap:14px;padding:14px 12px;
-    border-radius:12px;cursor:pointer;font-size:15px;font-weight:600;color:var(--text);
-    border:none;background:none;width:100%;font-family:inherit;
-    -webkit-tap-highlight-color:transparent;transition:.12s}
-  .tab-more-item:hover,.tab-more-item:active{background:var(--bg)}
-  .tab-more-item .tm-ico{font-size:22px;width:36px;text-align:center}
-  .tab-more-overlay{display:none;position:fixed;inset:0;z-index:48;background:rgba(0,0,0,.3)}
-  .tab-more-overlay.open{display:block}
-}
-/* ── LAYOUT ──────────────────────────────────────────────── */
+/* LAYOUT */
 .page{display:none;padding:16px;padding-top:calc(56px + 16px + env(safe-area-inset-top));max-width:960px;margin:0 auto;
   padding-bottom:calc(20px + env(safe-area-inset-bottom));
 }
 .page.active{display:block}
-#pg-dashboard{max-width:100%;
-  padding-top:14px;
+#pg-dashboard{max-width:100%;padding:14px 20px;
   padding-bottom:calc(14px + env(safe-area-inset-bottom));
   padding-left:max(20px, env(safe-area-inset-left));
   padding-right:max(20px, env(safe-area-inset-right));
@@ -450,37 +404,20 @@ textarea{resize:vertical;min-height:60px}
   .week-day-label{font-size:clamp(7px,1.6vw,9px);letter-spacing:0;margin-bottom:3px}
   .week-day-num{font-size:clamp(11px,2.5vw,15px);width:22px;height:22px;margin-bottom:3px}
   .week-slot-add{font-size:clamp(7px,1.5vw,9px);padding:2px}
-  /* Sem nav topo — padding-top: valor fixo seguro + safe-area */
-  .page{
-    padding-top:max(56px, calc(env(safe-area-inset-top) + 12px)) !important;
-    padding-bottom:calc(76px + env(safe-area-inset-bottom)) !important;
-  }
-  #pg-dashboard{
-    /* padding-top é definido por JS em ajustarPaddingIOS() — mais confiável no PWA */
-    padding-top:70px !important;
-    padding-bottom:calc(76px + env(safe-area-inset-bottom)) !important;
-  }
-  /* Modal bottom sheet respeita tab bar */
-  .modal{
-    padding-bottom:calc(24px + env(safe-area-inset-bottom)) !important;
-    max-height:calc(100vh - env(safe-area-inset-top) - 20px) !important;
-  }
 }
 @media(min-width:701px) and (max-width:1024px){
   .week-grid{grid-template-columns:repeat(6,1fr);gap:6px}
   .dash-grid{grid-template-columns:1fr 280px}
 }
 
-/* PWA Standalone mode fixes — mantém para desktop standalone */
-@media(min-width:701px){
-  .pwa-standalone .nav {
-    position: fixed !important;
-    top: 0; left: 0; right: 0;
-    padding-top: env(safe-area-inset-top);
-  }
-  .pwa-standalone .page {
-    padding-top: calc(56px + 16px + env(safe-area-inset-top)) !important;
-  }
+/* PWA Standalone mode fixes */
+.pwa-standalone .nav {
+  position: fixed !important;
+  top: 0; left: 0; right: 0;
+  padding-top: env(safe-area-inset-top);
+}
+.pwa-standalone .page {
+  padding-top: calc(56px + 16px + env(safe-area-inset-top)) !important;
 }
 </style>
 </head>
@@ -490,33 +427,7 @@ textarea{resize:vertical;min-height:60px}
 if(window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches){
   document.documentElement.classList.add('pwa-standalone');
 }
-
-// Ajusta padding-top do dashboard via JS para garantir que fique abaixo do Dynamic Island
-// CSS env() às vezes falha em PWAs iOS; JS lê o valor real computado
-function ajustarPaddingIOS(){
-  if(window.innerWidth > 700) return; // só mobile
-  try {
-    // Cria elemento temporário para ler safe-area-inset-top computado
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
-    document.body.appendChild(probe);
-    const safeTop = parseInt(getComputedStyle(probe).paddingTop) || 0;
-    document.body.removeChild(probe);
-
-    const dash = document.getElementById('pg-dashboard');
-    if(dash){
-      // safeTop = 0 em browser normal, ~59px no PWA do iPhone 17 Pro Max
-      const pt = safeTop > 0 ? (safeTop + 6) : 70;
-      dash.style.setProperty('padding-top', pt + 'px', 'important');
-    }
-  } catch(e){ /* fallback: CSS 80px fixo já aplicado */ }
-}
-
-// Aplica ao carregar e ao redimensionar
-window.addEventListener('load', function(){ setTimeout(ajustarPaddingIOS, 100); });
-window.addEventListener('resize', ajustarPaddingIOS);
 </script>
-<!-- ── NAV DESKTOP (topo) ─────────────────────────────── -->
 <div class="nav" style="justify-content:space-between;gap:0">
   <div style="display:flex;overflow-x:auto;flex:1">
     <button class="nav-btn active" onclick="goPage('dashboard',this)">🏠 Dashboard</button>
@@ -528,40 +439,6 @@ window.addEventListener('resize', ajustarPaddingIOS);
   </div>
   <button onclick="toggleTema()" id="btn-tema" title="Alternar tema claro/escuro"
     style="background:none;border:none;cursor:pointer;padding:10px 14px;font-size:18px;color:var(--muted);flex-shrink:0;border-left:1px solid var(--border)">🌙</button>
-</div>
-
-<!-- ── TAB BAR MOBILE (inferior) ─────────────────────── -->
-<div class="tab-bar" id="tab-bar">
-  <button class="tab-btn active" id="tb-dashboard" onclick="tabGoPage('dashboard')">
-    <span class="tab-ico">🏠</span><span>Início</span>
-  </button>
-  <button class="tab-btn" id="tb-presenca" onclick="tabGoPage('presenca')">
-    <span class="tab-ico">✅</span><span>Presença</span>
-  </button>
-  <button class="tab-btn" id="tb-alunos" onclick="tabGoPage('alunos')">
-    <span class="tab-ico">👥</span><span>Alunos</span>
-  </button>
-  <button class="tab-btn" id="tb-financeiro" onclick="tabGoPage('financeiro')">
-    <span class="tab-ico">💰</span><span>Finanças</span>
-  </button>
-  <button class="tab-btn" id="tb-mais" onclick="abrirMaisMenu()">
-    <span class="tab-ico">☰</span><span>Mais</span>
-  </button>
-</div>
-
-<!-- ── MENU "MAIS" (overlay) ─────────────────────────── -->
-<div class="tab-more-overlay" id="tab-more-overlay" onclick="fecharMaisMenu()"></div>
-<div class="tab-more-menu" id="tab-more-menu">
-  <div style="width:40px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px"></div>
-  <button class="tab-more-item" onclick="tabGoPage('plano');fecharMaisMenu()">
-    <span class="tm-ico">📋</span> Plano de Aula
-  </button>
-  <button class="tab-more-item" onclick="tabGoPage('config');fecharMaisMenu()">
-    <span class="tm-ico">⚙️</span> Configurações
-  </button>
-  <button class="tab-more-item" onclick="toggleTema();fecharMaisMenu()">
-    <span class="tm-ico" id="tab-tema-ico">🌙</span> <span id="tab-tema-label">Tema escuro</span>
-  </button>
 </div>
 
 <!-- ===== DASHBOARD ===== -->
@@ -627,15 +504,9 @@ window.addEventListener('resize', ajustarPaddingIOS);
   </div>
   <div id="pt-registrar">
     <!-- Filtros: data e turma -->
-    <div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap;align-items:center">
-      <button onclick="presNavSemana(-1)" title="Semana anterior" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:16px;line-height:1">‹</button>
-      <input type="date" id="pres-data" style="flex:1;min-width:130px" onchange="fillSelPresenca(false);renderPresCards();atualizarLabelSemanaPresenca()">
-      <button onclick="presNavSemana(1)" title="Próxima semana" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:16px;line-height:1">›</button>
-      <button onclick="presNavHoje()" title="Hoje" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px;font-weight:700">Hoje</button>
-    </div>
-    <div id="pres-semana-label" style="font-size:12px;color:var(--muted);margin-bottom:8px;text-align:center"></div>
-    <div style="display:flex;gap:8px;margin-bottom:10px">
-      <select id="pres-turma" onchange="renderPresCards()" style="flex:1;min-width:160px"></select>
+    <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <input type="date" id="pres-data" style="flex:1;min-width:130px" onchange="fillSelPresenca(false);renderPresCards()">
+      <select id="pres-turma" onchange="renderPresCards()" style="flex:2;min-width:160px"></select>
     </div>
     <!-- Próxima turma -->
     <div style="margin-bottom:10px">
@@ -801,7 +672,6 @@ window.addEventListener('resize', ajustarPaddingIOS);
     </div>
   </div>
 
-  <div id="ft-extrato" style="display:none">
     <!-- Upload zone -->
     <div class="card" style="padding:14px;margin-bottom:12px">
       <div style="font-size:13px;font-weight:700;margin-bottom:10px">📂 Importar arquivo de extrato</div>
@@ -849,7 +719,6 @@ window.addEventListener('resize', ajustarPaddingIOS);
               </select>
             </div>
           <button class="btn btn-success btn-sm" onclick="aplicarBaixas()" title="Aplica baixa em todos os lançamentos já identificados">✅ Aplicar baixas pendentes</button>
-          <button class="btn btn-sm" id="btn-ver-ignorados" onclick="toggleIgnorados()" style="font-size:11px;color:var(--muted)" title="Ver lançamentos que você marcou para ignorar">🚫 Ignorados</button>
         </div>
       </div>
       <div class="card" style="padding:10px 14px"><div id="extrato-linhas"></div></div>
@@ -862,7 +731,7 @@ window.addEventListener('resize', ajustarPaddingIOS);
       <select id="analise-ano" onchange="renderAnalises()" style="width:auto">
         <script>for(let y=new Date().getFullYear();y>=new Date().getFullYear()-4;y--)document.write(`<option value="${y}">${y}</option>`);</script>
       </select>
-      <span id="analise-demo-label" style="display:none;font-size:13px;color:var(--amber)">⚠️ Sem cobranças neste ano</span>
+      <span style="font-size:13px;color:var(--muted)">Dados simulados para demonstração</span>
     </div>
     <!-- Métricas rápidas -->
     <div class="g4" style="margin-bottom:16px" id="an-metrics"></div>
@@ -2031,26 +1900,6 @@ function goPage(p, btn){
   if(map[p]) map[p]();
 }
 
-function tabGoPage(p){
-  fecharMaisMenu(); // sempre fecha o menu "Mais" ao navegar
-  const tabMap={dashboard:'tb-dashboard',presenca:'tb-presenca',alunos:'tb-alunos',financeiro:'tb-financeiro',plano:'tb-mais',config:'tb-mais'};
-  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-  const tbId=tabMap[p];
-  if(tbId) document.getElementById(tbId)?.classList.add('active');
-  const navMap={dashboard:0,presenca:1,alunos:2,financeiro:3,plano:4,config:5};
-  const navBtns=document.querySelectorAll('.nav-btn');
-  const idx=navMap[p];
-  goPage(p, idx!==undefined ? navBtns[idx] : null);
-}
-function abrirMaisMenu(){
-  document.getElementById('tab-more-menu').classList.add('open');
-  document.getElementById('tab-more-overlay').classList.add('open');
-}
-function fecharMaisMenu(){
-  document.getElementById('tab-more-menu').classList.remove('open');
-  document.getElementById('tab-more-overlay').classList.remove('open');
-}
-
 function switchTab(ns, tab, btn){
   const prefixes = ns==='presenca'?['registrar','historico','reposicoes','avisos']:['cobrancas','atraso','extrato','analises'];
   prefixes.forEach(t=>{ const el=document.getElementById((ns==='presenca'?'pt-':'ft-')+t); if(el)el.style.display='none'; });
@@ -2082,7 +1931,7 @@ function switchAlunosTab(tab, btn){
 }
 
 // ===================== DASHBOARD =====================
-function initDashboard(){ renderWeekGrid(); renderVagasPanel(); renderAulasHoje(); renderAniversariantes(); ajustarPaddingIOS(); }
+function initDashboard(){ renderWeekGrid(); renderVagasPanel(); renderAulasHoje(); renderAniversariantes(); }
 
 function getSemanaAtual(){
   const base = new Date();
@@ -2338,49 +2187,12 @@ function renderAulasHoje(){
 }
 
 // ===================== PRESENÇA =====================
-function presNavSemana(delta){
-  const el=document.getElementById('pres-data');
-  const base=el.value ? new Date(el.value+'T12:00') : new Date();
-  base.setDate(base.getDate()+delta*7);
-  el.value=base.toISOString().slice(0,10);
-  fillSelPresenca(false);
-  renderPresCards();
-  atualizarLabelSemanaPresenca();
-}
-function presNavHoje(){
-  const el=document.getElementById('pres-data');
-  el.value=today();
-  fillSelPresenca(false);
-  renderPresCards();
-  atualizarLabelSemanaPresenca();
-}
-function atualizarLabelSemanaPresenca(){
-  const el=document.getElementById('pres-data');
-  const lbl=document.getElementById('pres-semana-label');
-  if(!lbl||!el.value)return;
-  const d=new Date(el.value+'T12:00');
-  const t=today();
-  const sel=el.value;
-  // início e fim da semana selecionada (seg–sab)
-  const dow=d.getDay()||7; // 1=seg...7=dom
-  const seg=new Date(d); seg.setDate(d.getDate()-(dow-1));
-  const sab=new Date(seg); sab.setDate(seg.getDate()+5);
-  const fmt=dt=>dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
-  const isHoje=sel===t;
-  const isFut=sel>t;
-  const semLabel=`${fmt(seg)} – ${fmt(sab)}`;
-  lbl.innerHTML=isHoje?`<span style="color:var(--green);font-weight:700">📅 Esta semana — ${semLabel}</span>`
-    :isFut?`<span style="color:var(--accent);font-weight:700">📅 Próxima semana — ${semLabel}</span>`
-    :`<span>📅 ${semLabel}</span>`;
-}
-
 function initPresenca(){
   if(!document.getElementById('pres-data').value) document.getElementById('pres-data').value=today();
   fillSel('pres-turma', false);
   fillSel('hist-turma', true);
   fillHistAlunos();
   renderPresCards();
-  atualizarLabelSemanaPresenca();
 }
 function fillSel(id, comTodos){
   const s=document.getElementById(id); if(!s)return;
@@ -4589,26 +4401,6 @@ function similarity(a,b){
   return primeiroMatch ? score : score * 0.3;
 }
 
-// ── IGNORADOS DO EXTRATO ────────────────────────────────
-function getIgnoradosExtrato(){
-  try{ return JSON.parse(localStorage.getItem('extrato_ignorados')||'[]'); }catch(e){ return []; }
-}
-function salvarIgnoradosExtrato(lista){
-  try{ localStorage.setItem('extrato_ignorados', JSON.stringify(lista)); }catch(e){}
-}
-function ignorarLancamento(id){
-  const l = extratoLinhas.find(x=>x.id===id);
-  if(!l) return;
-  // Chave de ignorar: baseada no texto do lançamento (persiste entre uploads)
-  const chave = (l.nomeRaw||l.texto||'').trim().toLowerCase();
-  if(!chave) return;
-  const lista = getIgnoradosExtrato();
-  if(!lista.includes(chave)) lista.push(chave);
-  salvarIgnoradosExtrato(lista);
-  renderExtratoLinhas();
-  showToast('Lançamento ignorado. Não aparecerá nos próximos extratos.');
-}
-
 function renderExtratoLinhas(){
   const c=document.getElementById('extrato-linhas');
   if(!extratoLinhas.length){c.innerHTML='<div class="empty">Sem lançamentos</div>';return;}
@@ -4617,12 +4409,6 @@ function renderExtratoLinhas(){
 
   // Sempre remove linhas de saldo independente do filtro
   lista = lista.filter(l => !/saldo do dia|saldo anterior|saldo final/i.test(l.texto||l.nome||''));
-  // Remove lançamentos ignorados permanentemente
-  const ignorados = getIgnoradosExtrato();
-  lista = lista.filter(l => {
-    const chave = (l.nomeRaw||l.texto||'').trim().toLowerCase();
-    return !ignorados.includes(chave);
-  });
   if(filtro==='creditos')      lista = lista.filter(l=> l.valor === null || l.valor === undefined || l.valor > 0);
   if(filtro==='identificados') lista = lista.filter(l=> l.confirmado && l.manualConfirmado);
   // Pendentes = ainda não confirmados pelo usuário (inclui sugestões automáticas)
@@ -4671,48 +4457,9 @@ function renderExtratoLinhas(){
         ${status}
         ${cob&&cob.pago&&!l.manualConfirmado?`<span class="badge b-green" style="font-size:10px">Pago</span>`:''}
         <button class="btn btn-xs" onclick="abrirMatch(${l.id})">Identificar</button>
-        ${!l.confirmado&&!l.manualConfirmado?`<button class="btn btn-xs" style="background:var(--bg);border-color:var(--border);color:var(--muted);font-size:10px" title="Ocultar este lançamento em todos os extratos futuros" onclick="ignorarLancamento(${l.id})">🚫 Ignorar</button>`:''}
       </div>
     </div>`;
   }).join('');
-}
-
-function toggleIgnorados(){
-  const existing = document.getElementById('painel-ignorados');
-  if(existing){ existing.remove(); return; }
-  const ignorados = getIgnoradosExtrato();
-  const wrap = document.createElement('div');
-  wrap.id = 'painel-ignorados';
-  wrap.style.cssText='margin:8px 0;padding:12px 14px;background:var(--bg);border:1px solid var(--border);border-radius:10px;font-size:12px';
-  if(!ignorados.length){
-    wrap.innerHTML='<div style="color:var(--muted)">Nenhum lançamento ignorado.</div>';
-  } else {
-    wrap.innerHTML=`<div style="font-weight:700;margin-bottom:8px;color:var(--muted)">🚫 Lançamentos ignorados (${ignorados.length})</div>`+
-      ignorados.map((chave,i)=>`
-        <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)">
-          <span style="flex:1;color:var(--text)">${chave}</span>
-          <button class="btn btn-xs" style="color:var(--green);border-color:var(--green)" onclick="restaurarIgnorado(${i})">Restaurar</button>
-        </div>`).join('')+
-      `<button class="btn btn-xs btn-danger" style="margin-top:10px" onclick="limparTodosIgnorados()">🗑️ Limpar todos</button>`;
-  }
-  const refBtn = document.getElementById('btn-ver-ignorados');
-  refBtn?.parentElement?.parentElement?.after(wrap);
-}
-
-function restaurarIgnorado(idx){
-  const lista = getIgnoradosExtrato();
-  lista.splice(idx,1);
-  salvarIgnoradosExtrato(lista);
-  document.getElementById('painel-ignorados')?.remove();
-  renderExtratoLinhas();
-  showToast('Lançamento restaurado.');
-}
-
-function limparTodosIgnorados(){
-  salvarIgnoradosExtrato([]);
-  document.getElementById('painel-ignorados')?.remove();
-  renderExtratoLinhas();
-  showToast('Lista de ignorados limpa.');
 }
 
 let matchModoAtual = 'unico';
@@ -4886,10 +4633,23 @@ function renderMatchListaSplit(){
     });
   const selIds=splitSelecionados.map(s=>s.alunoId);
   document.getElementById('match-lista-split').innerHTML=lista.map(a=>{
-    const cob=cobrancas.find(c=>c.alunoId===a.id&&c.mes===mesAtual&&!c.pago&&!c.cancelado);
-    const cobPago=cobrancas.find(c=>c.alunoId===a.id&&c.mes===mesAtual&&c.pago);
+    // Cobrança do mês do filtro
+    const cobMesAtual=cobrancas.find(c=>c.alunoId===a.id&&c.mes===mesAtual&&!c.pago&&!c.cancelado);
+    const cobPagoMes=cobrancas.find(c=>c.alunoId===a.id&&c.mes===mesAtual&&c.pago);
+    // Se não tem no mês atual, pega pendente mais recente (atrasado)
+    const cobAtrasada=!cobMesAtual&&!cobPagoMes
+      ? (cobrancas.filter(c=>c.alunoId===a.id&&!c.pago&&!c.cancelado).sort((x,y)=>y.mes.localeCompare(x.mes))[0]||null)
+      : null;
+    const cob = cobMesAtual || cobAtrasada;
     const sel=selIds.includes(a.id);
     const turmasAluno=(a.turmas||[]).map(tid=>{const t=turmas.find(x=>x.id===tid);return t?t.hora:'';}).filter(Boolean).join(' · ');
+    const cobInfo = cobMesAtual
+      ? `<span style="color:var(--red)">⏳ ${mesNome(mesAtual)} R$${cobMesAtual.valor} pendente</span>`
+      : cobPagoMes
+        ? `<span style="color:var(--green)">✅ ${mesNome(mesAtual)} já pago em ${fmtD(cobPagoMes.dataPag)||'?'}</span>`
+        : cobAtrasada
+          ? `<span style="color:var(--amber)">⚠️ Atrasado: ${mesNome(cobAtrasada.mes)} R$${cobAtrasada.valor}</span>`
+          : `<span style="color:var(--muted)">Sem cobrança pendente</span>`;
     return`<div class="fin-row" style="cursor:pointer;border-radius:8px;background:${sel?'var(--accent-light)':'transparent'};border:${sel?'1px solid var(--accent)':'1px solid transparent'};transition:.1s" onclick="toggleSplitAluno(${a.id})">
       <div style="width:20px;height:20px;border-radius:4px;border:2px solid ${sel?'var(--accent)':'var(--border)'};background:${sel?'var(--accent)':'transparent'};display:flex;align-items:center;justify-content:center;flex-shrink:0">
         ${sel?'<span style="color:#fff;font-size:12px;font-weight:700">✓</span>':''}
@@ -4898,14 +4658,10 @@ function renderMatchListaSplit(){
       <div style="flex:1">
         <div style="font-size:13px;font-weight:600">${a.nome}</div>
         <div style="font-size:11px;color:var(--muted)">${turmasAluno}</div>
-        <div style="font-size:10px;margin-top:1px">
-          ${cob?`<span style="color:var(--red)">⏳ ${mesNome(mesAtual)} R$${cob.valor} pendente</span>`
-            :cobPago?`<span style="color:var(--green)">✅ ${mesNome(mesAtual)} já pago em ${fmtD(cobPago.dataPag)||'?'}</span>`
-            :`<span style="color:var(--muted)">Sem cobrança em ${mesNome(mesAtual)}</span>`}
-        </div>
+        <div style="font-size:10px;margin-top:1px">${cobInfo}</div>
       </div>
-      ${cob?`<span class="badge b-red" style="font-size:10px">${fmtR(cob.valor)}</span>`:
-        cobPago?`<span class="badge b-green" style="font-size:10px">✅ Pago</span>`:''}
+      ${cob&&!cobPagoMes?`<span class="badge ${cobAtrasada?'b-amber':'b-red'}" style="font-size:10px">${fmtR(cob.valor)}</span>`:
+        cobPagoMes?`<span class="badge b-green" style="font-size:10px">✅ Pago</span>`:''}
     </div>`;
   }).join('');
   // Atualiza resumo
@@ -4926,8 +4682,15 @@ function toggleSplitAluno(alunoId){
   if(idx>=0){
     splitSelecionados.splice(idx,1);
   } else {
-    const cob=cobrancas.find(c=>c.alunoId===alunoId&&c.mes===mesAtual&&!c.pago&&!c.cancelado);
-    splitSelecionados.push({alunoId, cobId:cob?.id||null, aluno:alunos.find(a=>a.id===alunoId)});
+    // Busca cobrança: primeiro no mês do filtro, se não achar pega a pendente mais recente
+    let cob=cobrancas.find(c=>c.alunoId===alunoId&&c.mes===mesAtual&&!c.pago&&!c.cancelado);
+    if(!cob){
+      // Pega a cobrança pendente mais recente desse aluno (atrasados incluídos)
+      const pendentes=cobrancas.filter(c=>c.alunoId===alunoId&&!c.pago&&!c.cancelado)
+        .sort((a,b)=>b.mes.localeCompare(a.mes));
+      cob=pendentes[0]||null;
+    }
+    splitSelecionados.push({alunoId, cobId:cob?.id||null, cobMes:cob?.mes||mesAtual, aluno:alunos.find(a=>a.id===alunoId)});
   }
   renderMatchListaSplit();
 }
@@ -4959,8 +4722,29 @@ async function confirmarSplit(){
       cobParaSalvar.push(cob);
     }
     if(s.aluno) nomesConfirmados.push(s.aluno.nome.split(' ')[0]);
-    // ⚠️ NÃO salvar apelido no split: a linha do extrato contém 2+ nomes
-    // juntos, gravar como apelido de cada um causaria falsos positivos no próximo mês.
+
+    // Salva apelido individual de cada aluno no split, usando o sobrenome/parte do nome
+    // que aparece exclusivamente para esse aluno na linha do extrato.
+    // Estratégia: salvar o primeiro sobrenome do aluno normalizado como apelido,
+    // para que o auto-match funcione individualmente no próximo mês.
+    if(s.aluno){
+      const a = alunos.find(x=>x.id===s.alunoId);
+      if(a){
+        const partes = a.nome.trim().split(' ').filter(Boolean);
+        // Usa sobrenome (última palavra) se tiver mais de 1 palavra
+        const candidatos = partes.length > 1
+          ? [partes[partes.length-1], partes[0]+''+partes[partes.length-1]]
+          : [partes[0]];
+        for(const cand of candidatos){
+          const norm = normalize(cand);
+          if(norm && norm.length >= 4 && !(a.apelidos||[]).map(ap=>normalize(ap)).includes(norm)){
+            if(!a.apelidos) a.apelidos = [];
+            a.apelidos.push(norm);
+          }
+        }
+        sbSalvarAluno(a).then(()=>salvarCacheLocal());
+      }
+    }
   }
 
   if(cobParaSalvar.length){
@@ -6318,10 +6102,6 @@ const MESES_LABEL = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out'
 function renderAnalises(){
   loadChartJs(()=>{
     const ano = parseInt(document.getElementById('analise-ano').value);
-    // mostra label se não há cobranças no ano
-    const temDados = cobrancas.some(c=>c.mes&&c.mes.startsWith(ano));
-    const lbl = document.getElementById('analise-demo-label');
-    if(lbl) lbl.style.display = temDados ? 'none' : 'inline';
     buildAnaliseMetrics(ano);
     buildChartFin(ano);
   });
@@ -6331,27 +6111,12 @@ function buildAnaliseMetrics(ano){
   const totalMensal = alunos.filter(a=>a.ativo).reduce((s,a)=>s+(a.valor||0),0);
   const recAtivos = alunos.filter(a=>a.ativo).length;
   const taxaMedia = cobrancas.length ? Math.round(cobrancas.filter(c=>c.pago).length/cobrancas.length*100) : 0;
-  const inadimplentes = alunos.filter(a=>a.ativo).filter(a=>cobrancas.some(c=>c.alunoId===a.id&&!c.pago&&!c.cancelado)).length;
+  const inadimplentes = alunos.filter(a=>a.ativo).filter(a=>cobrancas.some(c=>c.alunoId===a.id&&!c.pago)).length;
   document.getElementById('an-metrics').innerHTML=`
     <div class="metric"><div class="metric-label">Receita mensal potencial</div><div class="metric-value" style="color:var(--green)">${fmtR(totalMensal)}</div></div>
     <div class="metric"><div class="metric-label">Alunos ativos</div><div class="metric-value">${recAtivos}</div></div>
     <div class="metric"><div class="metric-label">Taxa de pagamento</div><div class="metric-value" style="color:${taxaMedia>=80?'var(--green)':'var(--amber)'}">${taxaMedia}%</div></div>
-    <div class="metric" style="cursor:${inadimplentes>0?'pointer':'default'}" onclick="${inadimplentes>0?'irParaAtraso()':''}" title="${inadimplentes>0?'Ver quem está em atraso':''}">
-      <div class="metric-label">Inadimplentes ${inadimplentes>0?'<span style="font-size:10px;color:var(--muted)">(toque para ver)</span>':''}</div>
-      <div class="metric-value" style="color:${inadimplentes>0?'var(--red)':'var(--green)'}">${inadimplentes}${inadimplentes>0?' 👆':''}</div>
-    </div>`;
-}
-
-function irParaAtraso(){
-  // navega para financeiro > aba Em Atraso
-  goPage('financeiro', document.querySelectorAll('.nav-btn')[3]);
-  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-  document.getElementById('tb-financeiro')?.classList.add('active');
-  // aguarda render e clica na aba Em Atraso
-  setTimeout(()=>{
-    const abas = document.querySelectorAll('.inner-tab');
-    abas.forEach(a=>{ if(a.textContent.includes('Atraso')) a.click(); });
-  }, 100);
+    <div class="metric"><div class="metric-label">Inadimplentes</div><div class="metric-value" style="color:${inadimplentes>0?'var(--red)':'var(--green)'}">${inadimplentes}</div></div>`;
 }
 
 function buildChartFin(ano){
@@ -7101,10 +6866,7 @@ async function sbSalvarAluno(a){
 }
 async function sbSalvarPresenca(p){
   const payload = { turma_id:p.turmaId, data:p.data, registros:p.registros };
-  if(p._sbId) payload.id = p._sbId;
-  const res = await sbUpsert('presencas', payload);
-  // Guarda o id retornado para futuros saves
-  if(res && res[0] && res[0].id && !p._sbId){ p._sbId = res[0].id; p.id = res[0].id; }
+  await sbUpsert('presencas', payload);
 }
 async function sbSalvarCobranca(c){
   const payloadBase = {
