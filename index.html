@@ -672,6 +672,18 @@ if(window.navigator.standalone || window.matchMedia('(display-mode: standalone)'
     </div>
   </div>
 
+  <div id="ft-extrato" style="display:none">
+
+    <!-- Extrato automático: lançamentos que chegaram sozinhos pelo e-mail do Inter -->
+    <div class="card" id="ext-auto-card" style="padding:14px;margin-bottom:12px;display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <div style="font-size:13px;font-weight:700">🤖 Extrato automático</div>
+        <button class="btn btn-xs" onclick="carregarExtratoAuto()">↻ Atualizar</button>
+      </div>
+      <div id="ext-auto-resumo" style="font-size:12px;color:var(--muted);margin-bottom:8px"></div>
+      <div id="ext-auto-lista"></div>
+    </div>
+
     <!-- Upload zone -->
     <div class="card" style="padding:14px;margin-bottom:12px">
       <div style="font-size:13px;font-weight:700;margin-bottom:10px">📂 Importar arquivo de extrato</div>
@@ -1926,7 +1938,7 @@ function switchTab(ns, tab, btn){
   if(tab==='cobrancas')renderCobrancas();
   if(tab==='atraso')renderAtraso();
   if(tab==='analises')renderAnalises();
-  if(tab==='extrato'){document.getElementById('extrato-result').style.display='none';}
+  if(tab==='extrato'){document.getElementById('extrato-result').style.display='none'; carregarExtratoAuto();}
 }
 
 function switchAlunosTab(tab, btn){
@@ -4355,7 +4367,7 @@ function processarLinhasExtrato(linhasRaw){
     // Este método tem prioridade absoluta — ignora similaridade de nome completamente.
     const vinculoFixo = getVinculosExtrato()[nNorm];
     if(vinculoFixo){
-      alunoMatch = alunos.find(a=>a.id===vinculoFixo)||null;
+      alunoMatch = alunos.find(a=>String(a.id)===String(vinculoFixo))||null;
       if(alunoMatch) scoreMax = 1;
     }
 
@@ -4506,11 +4518,19 @@ function renderExtratoLinhas(){
 
 // ---- VÍNCULOS FIXOS EXTRATO → ALUNO (por nomeRaw) ----
 // Mapeia nomeRaw normalizado → alunoId. Invisível para o usuário.
-// Usado para identificar lançamentos de split sem depender de apelidos ou similaridade.
+// Fica salvo no Supabase (tabela extrato_vinculos) para a baixa automática enxergar,
+// com cópia no localStorage para funcionar offline.
+let _extVinculos = null;   // { nome_norm: alunoId }
+let _extIgnorados = null;  // [chave]
+let _extSbOk = false;      // tabelas do extrato existem no Supabase?
+
 function getVinculosExtrato(){
-  try{ return JSON.parse(localStorage.getItem('extrato_vinculos')||'{}'); }catch(e){ return {}; }
+  if(_extVinculos) return _extVinculos;
+  try{ _extVinculos = JSON.parse(localStorage.getItem('extrato_vinculos')||'{}'); }catch(e){ _extVinculos = {}; }
+  return _extVinculos;
 }
 function salvarVinculosExtrato(mapa){
+  _extVinculos = mapa;
   try{ localStorage.setItem('extrato_vinculos', JSON.stringify(mapa)); }catch(e){}
 }
 function registrarVinculoExtrato(nomeRaw, alunoId){
@@ -4520,15 +4540,67 @@ function registrarVinculoExtrato(nomeRaw, alunoId){
   const mapa = getVinculosExtrato();
   mapa[chave] = alunoId;
   salvarVinculosExtrato(mapa);
+  sbExtratoVincular(chave, alunoId);
 }
 
 // ---- IGNORADOS DO EXTRATO ----
 function getIgnoradosExtrato(){
-  try{ return JSON.parse(localStorage.getItem('extrato_ignorados')||'[]'); }catch(e){ return []; }
+  if(_extIgnorados) return _extIgnorados;
+  try{ _extIgnorados = JSON.parse(localStorage.getItem('extrato_ignorados')||'[]'); }catch(e){ _extIgnorados = []; }
+  return _extIgnorados;
 }
 function salvarIgnoradosExtrato(lista){
+  _extIgnorados = lista;
   try{ localStorage.setItem('extrato_ignorados', JSON.stringify(lista)); }catch(e){}
 }
+
+// ---- SINCRONIA COM O SUPABASE ----
+// Na abertura: junta o que está no Supabase com o que está neste navegador.
+// O que só existe no navegador (vínculos antigos) sobe para o Supabase uma vez.
+// Se as tabelas ainda não existem (SQL não rodado), segue só com o navegador.
+async function carregarExtratoConfigSB(){
+  const [rv, ri] = await Promise.all([
+    fetch(`${SB_URL}/rest/v1/extrato_vinculos?select=nome_norm,aluno_id`, {headers: sbHeaders()}),
+    fetch(`${SB_URL}/rest/v1/extrato_ignorados?select=chave`, {headers: sbHeaders()})
+  ]);
+  if(!rv.ok || !ri.ok){ _extSbOk = false; console.warn('extrato_vinculos/ignorados ainda não existem no Supabase'); return; }
+  _extSbOk = true;
+  const remotoV = {}; (await rv.json()).forEach(r=>{ remotoV[r.nome_norm] = r.aluno_id; });
+  const remotoI = (await ri.json()).map(r=>r.chave);
+
+  const localV = getVinculosExtrato();
+  const localI = getIgnoradosExtrato();
+  const subirV = Object.keys(localV).filter(k=>!(k in remotoV)).map(k=>({nome_norm:k, aluno_id:String(localV[k])}));
+  const subirI = localI.filter(k=>!remotoI.includes(k)).map(k=>({chave:k}));
+  if(subirV.length) await sbUpsertExtrato('extrato_vinculos', subirV, 'nome_norm');
+  if(subirI.length) await sbUpsertExtrato('extrato_ignorados', subirI, 'chave');
+
+  // Supabase vale mais que o navegador quando os dois têm a mesma chave
+  salvarVinculosExtrato({...localV, ...remotoV});
+  salvarIgnoradosExtrato([...new Set([...remotoI, ...localI])]);
+  if(subirV.length || subirI.length) console.log(`Extrato: ${subirV.length} vínculos e ${subirI.length} ignorados levados do navegador para o Supabase`);
+}
+async function sbUpsertExtrato(tabela, linhas, chave){
+  try{
+    const r = await fetch(`${SB_URL}/rest/v1/${tabela}?on_conflict=${chave}`, {
+      method:'POST', headers: sbHeaders({'Prefer':'resolution=merge-duplicates,return=minimal'}), body: JSON.stringify(linhas)
+    });
+    if(!r.ok) console.warn(tabela, r.status, (await r.text()).slice(0,150));
+    return r.ok;
+  }catch(e){ console.warn(tabela, e); return false; }
+}
+function sbExtratoVincular(nomeNorm, alunoId){
+  if(_extSbOk) sbUpsertExtrato('extrato_vinculos', [{nome_norm:nomeNorm, aluno_id:String(alunoId)}], 'nome_norm');
+}
+function sbExtratoIgnorar(chave){
+  if(_extSbOk) sbUpsertExtrato('extrato_ignorados', [{chave}], 'chave');
+}
+function sbExtratoRestaurar(chave){
+  if(!_extSbOk) return;
+  fetch(`${SB_URL}/rest/v1/extrato_ignorados?chave=eq.${encodeURIComponent(chave)}`, {method:'DELETE', headers: sbHeaders()})
+    .catch(e=>console.warn('extrato_ignorados', e));
+}
+
 function ignorarLancamento(id){
   const l = extratoLinhas[id];
   if(!l) return;
@@ -4537,6 +4609,7 @@ function ignorarLancamento(id){
   const lista = getIgnoradosExtrato();
   if(!lista.includes(chave)) lista.push(chave);
   salvarIgnoradosExtrato(lista);
+  sbExtratoIgnorar(chave);
   renderExtratoLinhas();
   showToast('🚫 Lançamento ignorado. Não aparecerá nos próximos extratos.');
 }
@@ -4560,19 +4633,151 @@ function renderPainelIgnorados(){
 }
 function restaurarIgnorado(idx){
   const lista = getIgnoradosExtrato();
-  lista.splice(idx,1);
+  const [removida] = lista.splice(idx,1);
   salvarIgnoradosExtrato(lista);
+  if(removida) sbExtratoRestaurar(removida);
   renderPainelIgnorados();
   renderExtratoLinhas();
   showToast('↩ Lançamento restaurado.');
 }
 function limparTodosIgnorados(){
   if(!confirm('Remover todos os lançamentos ignorados? Eles voltarão a aparecer no extrato.')) return;
+  const todas = getIgnoradosExtrato();
   salvarIgnoradosExtrato([]);
+  todas.forEach(ch=>sbExtratoRestaurar(ch));
   renderPainelIgnorados();
   renderExtratoLinhas();
   showToast('Lista de ignorados limpa.');
 }
+
+// ===================== EXTRATO AUTOMÁTICO =====================
+// Lançamentos que chegaram sozinhos (Gmail → Edge Function extrato-email → tabela extrato_transacoes).
+// Aqui você confirma os pendentes, ignora o que não é de aluno e desfaz uma baixa automática errada.
+let _extAuto = [];
+
+function _extMes(iso){ return String(iso||'').slice(0,7); }
+function _extMesAnterior(mes){
+  const [y,m] = mes.split('-').map(Number);
+  const d = new Date(y, m-2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+async function _extPatchTransacao(fitid, dados){
+  const r = await fetch(`${SB_URL}/rest/v1/extrato_transacoes?fitid=eq.${encodeURIComponent(fitid)}`, {
+    method:'PATCH', headers: sbHeaders({'Prefer':'return=minimal'}), body: JSON.stringify(dados)
+  });
+  if(!r.ok) console.warn('extrato_transacoes PATCH', r.status, (await r.text()).slice(0,150));
+  return r.ok;
+}
+
+async function carregarExtratoAuto(){
+  const card = document.getElementById('ext-auto-card');
+  if(!card) return;
+  try{
+    const desde = new Date(Date.now() - 60*864e5).toISOString().slice(0,10);
+    const r = await fetch(`${SB_URL}/rest/v1/extrato_transacoes?select=*&data=gte.${desde}&order=data.desc`, {headers: sbHeaders()});
+    if(!r.ok){ card.style.display='none'; return; } // tabela ainda não existe
+    _extAuto = await r.json();
+  }catch(e){ card.style.display='none'; return; }
+  card.style.display='block';
+  renderExtratoAuto();
+}
+
+function renderExtratoAuto(){
+  const lista = document.getElementById('ext-auto-lista');
+  const resumo = document.getElementById('ext-auto-resumo');
+  if(!lista) return;
+  const pend = _extAuto.filter(t=>t.status==='pendente');
+  const baix = _extAuto.filter(t=>t.status==='baixado');
+  resumo.textContent = `Últimos 60 dias: ${baix.length} baixa${baix.length!==1?'s':''} automática${baix.length!==1?'s':''} · ${pend.length} pendente${pend.length!==1?'s':''} para você confirmar`;
+
+  const ativos = alunos.filter(a=>a.ativo!==false).sort((a,b)=>a.nome.localeCompare(b.nome));
+  const opcoes = sel => '<option value="">Escolha o aluno…</option>' +
+    ativos.map(a=>`<option value="${esc(a.id)}"${String(a.id)===String(sel)?' selected':''}>${esc(a.nome)}</option>`).join('');
+
+  const linhaPend = t => `
+    <div class="extrato-row" style="flex-wrap:wrap">
+      <div style="flex:1;min-width:160px">
+        <div style="font-size:12px;font-weight:600">${esc(t.nome)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">📅 ${fmtD(t.data)} &nbsp;💰 ${fmtR(t.valor)}</div>
+        ${t.motivo?`<div style="font-size:10px;color:var(--amber);margin-top:2px">${esc(t.motivo)}</div>`:''}
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+        <select id="ext-auto-sel-${esc(t.fitid)}" style="width:auto;max-width:180px;font-size:12px">${opcoes(t.aluno_id)}</select>
+        <button class="btn btn-xs btn-primary" onclick="confirmarExtratoAuto('${esc(t.fitid)}')">Confirmar</button>
+        <button class="btn btn-xs" style="color:var(--muted)" title="Não é pagamento de aluno" onclick="ignorarExtratoAuto('${esc(t.fitid)}')">🚫 Ignorar</button>
+      </div>
+    </div>`;
+
+  const linhaBaixa = t => {
+    const a = alunos.find(x=>String(x.id)===String(t.aluno_id));
+    return `
+    <div class="extrato-row">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:600">${esc(t.nome)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">📅 ${fmtD(t.data)} &nbsp;💰 ${fmtR(t.valor)}</div>
+      </div>
+      <span class="badge b-green">✓ ${esc(a?a.nome.split(' ').slice(0,2).join(' '):'aluno')}</span>
+      <button class="btn btn-xs" style="color:var(--muted)" onclick="desfazerExtratoAuto('${esc(t.fitid)}')">↩ Desfazer</button>
+    </div>`;
+  };
+
+  lista.innerHTML =
+    (pend.length ? pend.map(linhaPend).join('') : '<div class="empty" style="padding:6px 0">Nenhuma pendência 🎉</div>') +
+    (baix.length ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--muted)">▸ Baixas automáticas (${baix.length})</summary>${baix.map(linhaBaixa).join('')}</details>` : '');
+}
+
+async function confirmarExtratoAuto(fitid){
+  const t = _extAuto.find(x=>x.fitid===fitid); if(!t) return;
+  const alunoId = document.getElementById('ext-auto-sel-'+fitid)?.value;
+  if(!alunoId){ showToast('Escolha o aluno primeiro', 'amber'); return; }
+  const aluno = alunos.find(a=>String(a.id)===String(alunoId));
+  const mes = _extMes(t.data);
+  const abertas = cobrancas.filter(c=>String(c.alunoId)===String(alunoId) && !c.pago && !c.cancelado);
+  const cob = abertas.find(c=>c.mes===mes) || abertas.find(c=>c.mes===_extMesAnterior(mes));
+  if(!cob){ showToast(`${aluno?aluno.nome.split(' ')[0]:'Aluno'} não tem cobrança em aberto em ${mes} nem no mês anterior`, 'amber'); return; }
+  if(Math.abs(Number(cob.valor)-Number(t.valor))>0.01 &&
+     !confirm(`O Pix foi de ${fmtR(t.valor)} e a cobrança é de ${fmtR(cob.valor)}. Dar baixa mesmo assim?`)) return;
+
+  cob.pago = true; cob.dataPag = t.data; cob.origemExtrato = true;
+  await sbSalvarCobranca(cob);
+  salvarCacheLocal();
+  registrarVinculoExtrato(t.nome, aluno ? aluno.id : alunoId); // da próxima vez o servidor já reconhece
+  await _extPatchTransacao(fitid, {status:'baixado', aluno_id:String(alunoId), cobranca_id:String(cob._sbId||cob.id), motivo:'confirmado na tela'});
+  t.status='baixado'; t.aluno_id=String(alunoId); t.cobranca_id=String(cob._sbId||cob.id);
+  renderExtratoAuto();
+  if(typeof renderCobrancas==='function') renderCobrancas();
+  showToast(`✅ Baixa de ${aluno?aluno.nome.split(' ')[0]:'aluno'} feita`);
+}
+
+async function ignorarExtratoAuto(fitid){
+  const t = _extAuto.find(x=>x.fitid===fitid); if(!t) return;
+  const chave = (t.nome||'').trim().toLowerCase();
+  if(chave){
+    const lista = getIgnoradosExtrato();
+    if(!lista.includes(chave)){ lista.push(chave); salvarIgnoradosExtrato(lista); sbExtratoIgnorar(chave); }
+  }
+  await _extPatchTransacao(fitid, {status:'ignorado'});
+  t.status='ignorado';
+  renderExtratoAuto();
+  showToast('🚫 Ignorado. Esse nome não vai mais aparecer como pendência.');
+}
+
+async function desfazerExtratoAuto(fitid){
+  const t = _extAuto.find(x=>x.fitid===fitid); if(!t) return;
+  const cob = cobrancas.find(c=>String(c._sbId||c.id)===String(t.cobranca_id));
+  if(!confirm(`Desfazer a baixa de ${t.nome} (${fmtR(t.valor)})? A cobrança volta a ficar em aberto.`)) return;
+  if(cob){
+    cob.pago = false; cob.dataPag = null; cob.origemExtrato = false;
+    await sbSalvarCobranca(cob);
+    salvarCacheLocal();
+  }
+  await _extPatchTransacao(fitid, {status:'desfeito'});
+  t.status='desfeito';
+  renderExtratoAuto();
+  if(typeof renderCobrancas==='function') renderCobrancas();
+  showToast('↩ Baixa desfeita');
+}
+
 
 let matchModoAtual = 'unico';
 let splitSelecionados = []; // [{alunoId, cobId}]
@@ -6773,6 +6978,7 @@ async function carregarTudo(){
   mostrarLoadingGlobal(true);
   try {
     await buscarDoSupabase(); // já inclui carregarConfigsDoSupabase()
+    try { await carregarExtratoConfigSB(); } catch(e){ console.warn('extrato vínculos/ignorados:', e); }
     salvarCacheLocal(); // atualiza cache DEPOIS de carregar configs
   } catch(e){
     console.error('Erro ao carregar do Supabase:', e);
