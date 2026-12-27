@@ -2794,10 +2794,12 @@ async function toggleAtivo(id){
   const a=alunos.find(x=>x.id===id); if(!a)return;
   if(a.ativo){
     const obs=prompt('Motivo para desativar (opcional):','');
+    if(obs===null) return; // Cancelar = não desativa
     a.ativo=false;
     a.historico.push({tipo:'parou',data:today(),obs:obs||''});
   } else {
     const obs=prompt('Observação do retorno (opcional):','');
+    if(obs===null) return; // Cancelar = não reativa
     a.ativo=true;
     a.historico.push({tipo:'retornou',data:today(),obs:obs||''});
   }
@@ -3072,12 +3074,14 @@ function verAluno(id){
 function pararAluno(id){
   const a=alunos.find(x=>x.id===id);if(!a)return;
   const obs=prompt('Motivo (opcional):','');
+  if(obs===null) return; // Cancelar = não desativa
   a.ativo=false;a.historico.push({tipo:'parou',data:today(),obs:obs||''});
   closeModal('modal-det');renderAlunos();
 }
 function reativarAluno(id){
   const a=alunos.find(x=>x.id===id);if(!a)return;
   const obs=prompt('Observação do retorno:','');
+  if(obs===null) return; // Cancelar = não reativa
   a.ativo=true;a.historico.push({tipo:'retornou',data:today(),obs:obs||''});
   closeModal('modal-det');renderAlunos();
 }
