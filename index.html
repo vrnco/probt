@@ -410,6 +410,28 @@ textarea{resize:vertical;min-height:60px}
   .dash-grid{grid-template-columns:1fr 280px}
 }
 
+
+/* ── Menu no celular: sem rolagem lateral ─────────────────── */
+html #pg-dashboard{padding-top:calc(56px + 14px + env(safe-area-inset-top))}
+.nav-btn .ni{margin-right:5px}
+@media(max-width:700px){
+  :root{--nav-h:80px}
+  .nav{flex-wrap:wrap !important;align-items:stretch}
+  .nav-user{order:1;flex:1 1 0;min-width:0;max-width:none !important;margin-left:0 !important;padding:7px 4px 7px 14px !important;font-size:11px !important;text-align:left;align-self:center}
+  .nav-tema{order:2;padding:5px 12px !important;font-size:16px !important;border-left:none !important}
+  .nav-sair{order:3;padding:7px 14px !important;font-size:11px !important;border-bottom:none !important;align-self:center}
+  .nav-tabs{order:4;flex:0 0 100% !important;overflow:visible !important;border-top:1px solid var(--border)}
+  .nav-tabs .nav-btn{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;
+    padding:7px 1px 6px;font-size:clamp(9px,2.6vw,11px);letter-spacing:0;overflow:hidden;text-overflow:ellipsis}
+  .nav-btn .ni{margin-right:0;font-size:17px;line-height:1.1}
+  .nav-btn .nl{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .nav-btn .nx{display:none}
+  /* Dashboard: coluna única no celular (Aniversariantes embaixo, sem cortar) */
+  .dash-grid{grid-template-columns:minmax(0,1fr) !important}
+  .dash-side{position:static !important;top:auto !important}
+  html .page,html.pwa-standalone .page{padding-top:calc(var(--nav-h) + 14px + env(safe-area-inset-top)) !important}
+}
+
 /* PWA Standalone mode fixes */
 .pwa-standalone .nav {
   position: fixed !important;
@@ -429,15 +451,15 @@ if(window.navigator.standalone || window.matchMedia('(display-mode: standalone)'
 }
 </script>
 <div class="nav" style="justify-content:space-between;gap:0">
-  <div style="display:flex;overflow-x:auto;flex:1">
-    <button class="nav-btn active" onclick="goPage('dashboard',this)">🏠 Dashboard</button>
-    <button class="nav-btn" onclick="goPage('presenca',this)">✅ Presença</button>
-    <button class="nav-btn" onclick="goPage('alunos',this)">👥 Alunos</button>
-    <button class="nav-btn" onclick="goPage('financeiro',this)">💰 Financeiro</button>
-    <button class="nav-btn" onclick="goPage('plano',this)">📋 Plano de Aula</button>
-    <button class="nav-btn" onclick="goPage('config',this)">⚙ Config</button>
+  <div class="nav-tabs" style="display:flex;overflow-x:auto;flex:1">
+    <button class="nav-btn active" onclick="goPage('dashboard',this)"><span class="ni">🏠</span><span class="nl">Dashboard</span></button>
+    <button class="nav-btn" onclick="goPage('presenca',this)"><span class="ni">✅</span><span class="nl">Presença</span></button>
+    <button class="nav-btn" onclick="goPage('alunos',this)"><span class="ni">👥</span><span class="nl">Alunos</span></button>
+    <button class="nav-btn" onclick="goPage('financeiro',this)"><span class="ni">💰</span><span class="nl">Financeiro</span></button>
+    <button class="nav-btn" onclick="goPage('plano',this)"><span class="ni">📋</span><span class="nl">Plano<span class="nx"> de Aula</span></span></button>
+    <button class="nav-btn" onclick="goPage('config',this)"><span class="ni">⚙</span><span class="nl">Config</span></button>
   </div>
-  <button onclick="toggleTema()" id="btn-tema" title="Alternar tema claro/escuro"
+  <button onclick="toggleTema()" id="btn-tema" class="nav-tema" title="Alternar tema claro/escuro"
     style="background:none;border:none;cursor:pointer;padding:10px 14px;font-size:18px;color:var(--muted);flex-shrink:0;border-left:1px solid var(--border)">🌙</button>
 </div>
 
@@ -4374,39 +4396,46 @@ function processarLinhasExtrato(linhasRaw){
       ? cobrancas.find(c=>c.alunoId===alunoMatch.id&&c.mes===mesAtual&&!c.pago&&!c.cancelado)||null
       : null;
 
-    // confirmado=true automaticamente APENAS se o apelido salvo é específico e bate exatamente
-    // Nunca auto-confirma por similaridade de nome — usuário deve confirmar manualmente
+    // ── AUTO-CONFIRMAÇÃO ────────────────────────────────────────────────────────
+    // Prioridade 1: vínculo fixo nomeRaw→ID (confirmação manual prévia)
+    // Prioridade 2: apelido salvo que bate com precisão
+    // NUNCA auto-confirma apenas por similaridade de nome (score < 1)
     let autoConfirmado = false;
-    if(alunoMatch && nNorm){
+
+    if(alunoMatch && vinculoFixo){
+      // Vínculo fixo: confirma sem qualquer dúvida
+      autoConfirmado = true;
+    } else if(alunoMatch && nNorm){
       const apelidosAluno = (alunoMatch.apelidos||[]).map(ap=>normalize(ap));
-      // Exige que o apelido bata bem na linha do extrato.
-      // Para apelidos de 1 palavra (primeiro nome, ex: "emanuelly", "gustavo"):
-      //   exige pelo menos 5 chars e que a palavra apareça exatamente no nNorm.
-      // Para apelidos multi-palavra (nomeRaw completo):
-      //   exige pelo menos 8 chars e 80% das palavras batendo.
       autoConfirmado = apelidosAluno.some(ap => {
         if(!ap || ap.length < 5) return false;
         const wordsAp = ap.split(' ').filter(w=>w.length>3);
         const wordsNorm = nNorm.split(' ').filter(w=>w.length>3);
         if(!wordsAp.length || !wordsNorm.length) return false;
         if(wordsAp.length === 1){
-          // Primeiro nome: deve aparecer exatamente no texto do extrato
+          // Primeiro nome: deve aparecer EXATAMENTE como palavra no extrato
           return wordsNorm.some(wn => wn === wordsAp[0]);
         }
-        // Apelido multi-palavra: 80% das palavras devem bater
+        // Apelido multi-palavra (ex: nome completo do extrato): 80% das palavras batem
         const matches = wordsAp.filter(w=>wordsNorm.some(wn=>wn===w||(wn.includes(w)&&w.length>5)));
         return matches.length / wordsAp.length >= 0.8;
       });
     }
 
-    // Se auto-confirmado por apelido e tem cobrança pendente, dá baixa imediata
+    // Se auto-confirmado e tem cobrança pendente, dá baixa imediata
     if(autoConfirmado && cobranca && !cobranca.pago && !cobranca.cancelado){
       cobranca.pago=true;
       cobranca.dataPag=data?converterDataBR(data):today();
       cobranca.origemExtrato=true;
       sbSalvarCobranca(cobranca).then(()=>salvarCacheLocal());
     }
-    extratoLinhas.push({id:i, texto:l.linhaOriginal||nomeRaw, nomeRaw, valor, data, alunoMatch, cobranca, confirmado:autoConfirmado, manualConfirmado:autoConfirmado, scoreMatch:scoreMax});
+
+    // Se NÃO tem vínculo fixo e NÃO auto-confirmou, limpa o alunoMatch para não mostrar sugestão errada
+    // (evita que a Emanuelly apareça sugerida para a linha do Gustavo só por compartilhar sobrenome)
+    const matchFinal = autoConfirmado ? alunoMatch : (vinculoFixo ? alunoMatch : (scoreMax >= 0.75 ? alunoMatch : null));
+    const scoreFinal = autoConfirmado ? scoreMax : (scoreMax >= 0.75 ? scoreMax : 0);
+
+    extratoLinhas.push({id:i, texto:l.linhaOriginal||nomeRaw, nomeRaw, valor, data, alunoMatch:matchFinal, cobranca, confirmado:autoConfirmado, manualConfirmado:autoConfirmado, scoreMatch:scoreFinal, temVinculoFixo:!!vinculoFixo});
   });
 
   const conf = extratoLinhas.filter(l=>l.confirmado && l.manualConfirmado).length;
@@ -6680,7 +6709,7 @@ async function fazerLogout(){
   localStorage.removeItem('bt_session');
   // Remove botão de logout e info do usuário da nav
   document.getElementById('btn-logout')?.remove();
-  document.querySelectorAll('.nav span').forEach(s=>s.remove());
+  document.querySelectorAll('.nav > span').forEach(s=>s.remove());
   mostrarTelaLogin();
 }
 
@@ -7349,10 +7378,11 @@ async function iniciarApp(){
   if(!document.getElementById('btn-logout')){
     if(nav){
       const info = document.createElement('span');
+      info.className='nav-user';
       info.style = 'padding:14px 8px;font-size:12px;color:#888;white-space:nowrap;align-self:center;margin-left:auto;overflow:hidden;text-overflow:ellipsis;max-width:140px';
       info.textContent = usuarioAtual?.email||'';
       const btn = document.createElement('button');
-      btn.id='btn-logout'; btn.className='nav-btn';
+      btn.id='btn-logout'; btn.className='nav-btn nav-sair';
       btn.style='color:#b02020;margin-left:0;flex-shrink:0';
       btn.textContent='↩ Sair';
       btn.onclick=fazerLogout;
